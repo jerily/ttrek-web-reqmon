@@ -1,0 +1,53 @@
+{
+  "format": "ttrek-web-app/1",
+  "package": "ttrek-web-reqmon",
+  "summary": "Tenant-scoped HTTP request statistics.",
+  "mount": {
+    "command": "::ttrek::web::reqmon::mount",
+    "prefix": {
+      "option": "-prefix",
+      "default": "/reqmon",
+      "allowRoot": false
+    },
+    "docs": "README.md",
+    "requires": [
+      "ttrek-web-user"
+    ]
+  },
+  "inputs": {},
+  "router": {
+    "engine": "tpathexp",
+    "strict": true
+  },
+  "routerMiddleware": [],
+  "routes": [],
+  "widgets": {
+    "namespace": "reqmon",
+    "elements": {
+      "overview": {
+        "template": "overview.jinja",
+        "access": {
+          "permission": "request_monitor.view"
+        },
+        "catalog": "reqmon_ui",
+        "prepare": [
+          "::ttrek::web::reqmon::fields",
+          {
+            "bind": "config"
+          }
+        ]
+      }
+    }
+  },
+  "placements": [
+    {
+      "widget": "reqmon/overview",
+      "into": [
+        "console/admin"
+      ],
+      "display": "detail",
+      "labelKey": "reqmon_ui:title",
+      "order": 200
+    }
+  ]
+}

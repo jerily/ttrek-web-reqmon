@@ -1,0 +1,82 @@
+{
+  "entries": [
+    {
+      "key": "title",
+      "translations": {
+        "en": "Request monitor"
+      }
+    },
+    {
+      "key": "recent",
+      "translations": {
+        "en": "Recent completed requests"
+      }
+    },
+    {
+      "key": "empty",
+      "translations": {
+        "en": "No completed requests yet."
+      }
+    },
+    {
+      "key": "method",
+      "translations": {
+        "en": "Method"
+      }
+    },
+    {
+      "key": "path",
+      "translations": {
+        "en": "Route"
+      }
+    },
+    {
+      "key": "status",
+      "translations": {
+        "en": "Status"
+      }
+    },
+    {
+      "key": "duration",
+      "translations": {
+        "en": "Duration (ms)"
+      }
+    },
+    {
+      "key": "time",
+      "translations": {
+        "en": "Completed (UTC)"
+      }
+    },
+    {
+      "key": "summary",
+      "translations": {
+        "en": "Mean response time (ms)"
+      }
+    },
+    {
+      "key": "minute",
+      "translations": {
+        "en": "Last minute"
+      }
+    },
+    {
+      "key": "hour",
+      "translations": {
+        "en": "Last hour"
+      }
+    },
+    {
+      "key": "retention",
+      "translations": {
+        "en": "Statistics cover the latest 10,000 completed requests."
+      }
+    },
+    {
+      "key": "unavailable",
+      "translations": {
+        "en": "Request statistics are temporarily unavailable."
+      }
+    }
+  ]
+}

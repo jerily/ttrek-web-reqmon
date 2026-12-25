@@ -1,0 +1,9 @@
+{% include "widgets.jinja" %}
+{% if unavailable %}<p>{{ widget("reqmon_ui:unavailable") }}</p>{% else %}
+<p>{{ widget("reqmon_ui:retention") }}</p>
+<h2>{{ widget("reqmon_ui:summary") }}</h2><dl class="console-metrics"><div><dt>{{ widget("reqmon_ui:minute") }}</dt><dd>{{ minute }}</dd></div><div><dt>{{ widget("reqmon_ui:hour") }}</dt><dd>{{ hour }}</dd></div></dl>
+<h2>{{ widget("reqmon_ui:recent") }}</h2>
+{% if recent %}<div class="console-table" role="region" aria-label="{{ widget("reqmon_ui:recent") }}" tabindex="0"><table><thead><tr>{% for key in ["time","method","path","status","duration"] %}<th scope="col">{{ widget("reqmon_ui:" ~ key) }}</th>{% endfor %}</tr></thead>
+<tbody>{% for entry in recent %}<tr><td>{{ entry.time }}</td><td>{{ entry.method }}</td><td>{{ entry.path }}</td><td>{{ entry.status }}</td><td>{{ entry.duration_ms }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p>{{ widget("reqmon_ui:empty") }}</p>{% endif %}
+{% endif %}

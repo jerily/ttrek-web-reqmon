@@ -1,0 +1,32 @@
+{
+  "name": "ttrek-web-reqmon",
+  "version": "0.4.0",
+  "description": "Tenant-scoped HTTP request statistics.",
+  "dependencies": {
+    "ttrek-web-core": "^0.3.0",
+    "ttrek-web-user": "^3.0.0",
+    "ttrek-web-widgets": "^0.2.0",
+    "ttrek-web-adapters": "^0.2.0"
+  },
+  "build": {
+    "default": [
+      {
+        "cmd": "cd"
+      },
+      {
+        "cmd": "cmake_config",
+        "options": [
+          {
+            "name": "BUILD_TESTING",
+            "value": "OFF"
+          }
+        ]
+      },
+      {
+        "cmd": "cmake_install",
+        "config": "Release"
+      }
+    ]
+  },
+  "license": "BSD-3-Clause"
+}

@@ -1,0 +1,95 @@
+package require tcltest
+package require tpathexp
+package require ttrek-web-reqmon
+namespace import ::tcltest::test
+# Exercise the same safe command boundary as the host with a deterministic store.
+proc test_cache {prefix operation key args} {
+    global records
+    set key "$prefix:$key"
+    switch -- $operation {
+        lpush_trim {
+            lassign $args event count
+            set records($key) [lrange [linsert [expr {[info exists records($key)] ? $records($key) : {}}] 0 $event] 0 $count-1]
+        }
+        lrange {
+            if {![info exists records($key)]} {return {}}
+            return [lrange $records($key) {*}$args]
+        }
+        default {error "Unexpected operation"}
+    }
+}
+set cache [list test_cache first]
+
+
+# A single polling endpoint can return either a buffered response or a stream.
+proc monitor_reply {request context params} {
+    if {[dict getdef $request stream false]} {return {statusCode 200 body {} streamed 1}}
+    return {statusCode 204 body {}}
+}
+
+test monitor-transport {record buffered completions per tenant, using the route pattern} -setup {
+    set router [::tpathexp::router]
+    set store [dict create -tenant first-[clock microseconds]]
+    set service [::ttrek::web::reqmon::mount $router -cache $cache -user [dict create -store $store]]
+    $router add GET /events/:id monitor_reply
+} -body {
+    set req {method GET path /events/a-private-id queryString token=private}
+    set stream [$router dispatch [dict replace $req stream true]]
+    set poll [$router dispatch $req]
+    set missing [$router dispatch {method GET path /unmatched-user-input}]
+    set fields [::ttrek::web::reqmon::fields $service {} {} {}]
+    set recent [::tjson::typed_to_simple [dict get $fields recent]]
+    dict set service -cache {test_cache second}
+    set other [::ttrek::web::reqmon::fields $service {} {} {}]
+    list [dict get $stream streamed] [dict get $poll statusCode] [dict get $missing statusCode] \
+        [lmap row $recent {list [dict get $row status] [dict get $row path]}] \
+        [llength [lindex [dict get $other recent] 1]] [expr {[lindex [dict get $fields hour] 1] >= 0}]
+} -cleanup {
+    $router destroy
+} -result {1 204 404 {{404 (unmatched)} {204 /events/:id}} 0 1}
+
+test monitor-outage {a failed recorder preserves the original response and reports an unavailable dashboard} -body {
+    set router [::tpathexp::router]
+    try {
+        set service [::ttrek::web::reqmon::mount $router -user {-store {-tenant first}} -cache {error offline}]
+        $router add GET /events/:id monitor_reply
+        set response [$router dispatch {method GET path /events/a}]
+        set fields [::ttrek::web::reqmon::fields $service {} {} {}]
+        list [dict get $response statusCode] [dict get $fields unavailable]
+    } finally {$router destroy}
+} -result {204 {BOOL true}}
+
+test logs {the public reader uses the same newest-first history as the widget} -setup {
+    set records(first:events) {{100 2 GET (unmatched) 404} {99 2 POST /other 200}}
+} -body {
+    list [lmap e [::ttrek::web::reqmon::logs $cache 1] {lrange $e 2 end}] \
+        [::ttrek::web::reqmon::logs {test_cache second}] [catch {::ttrek::web::reqmon::logs $cache 10001}]
+} -result {{{GET (unmatched) 404}} {} 1}
+
+proc logged_body {message {private false}} {
+    ::ttrek::web::adapters::middleware_call reqmon $::cache {} log_body \
+        [::ttrek::web::adapters::body_input $message] $private
+}
+
+test monitor-private {redact nested secrets, forms and account data before storage} -body {
+    set json {{"results":[{"token":"abc","note":"hello","password":"def"}]}}
+    set form {title=Hello%20world&%63srf=abc&password=def}
+    set safe [logged_body [dict create headers {Content-Type application/json} body $json]]
+    list [::tjson::json_to_simple $safe] \
+        [logged_body [dict create headers {content-type application/x-www-form-urlencoded} body $form]] \
+        [logged_body [dict create body $json] true] \
+        [logged_body {body {<form><input name="csrf" value="secret"></form>}}] \
+        [logged_body {body {password=password&limit=2}}]
+} -result {{results {{token {[redacted]} note hello password {[redacted]}}}} {title=Hello%20world&%63srf=[redacted]&password=[redacted]} {[private body omitted]} {<form>[redacted]</form>} {password=[redacted]&limit=2}}
+
+test monitor-content {handle empty, encoded, binary and large bodies} -body {
+    set encoded [binary encode base64 [encoding convertto utf-8 café]]
+    set message [dict create isBase64Encoded true body $encoded headers {content-type text/plain}]
+    set long [logged_body [dict create body [string repeat x 10000]]]
+    list [logged_body $message] [logged_body {}] \
+        [logged_body [dict replace $message headers {content-type image/png}]] [string range $long 8192 end]
+} -result [list café {} {[binary body omitted]} "\n\[truncated\]"]
+
+set failed $::tcltest::numTests(Failed)
+::tcltest::cleanupTests
+exit [expr {$failed > 0}]
